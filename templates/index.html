@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Churn — Prédiction client</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #f3f6fa; color: #17283e; font: 16px/1.5 system-ui, sans-serif; }
+    header { padding: 22px 6%; border-bottom: 1px solid #dfe6ee; background: white; display: flex; justify-content: space-between; align-items: center; }
+    .brand { font-weight: 800; font-size: 21px; letter-spacing: -.5px; }
+    .brand span { color: #3366e8; }
+    .badge { background: #edf2ff; color: #3158b1; padding: 5px 12px; border-radius: 20px; font-size: 12px; font-weight: 700; }
+    main { max-width: 1000px; margin: 56px auto; padding: 0 24px; }
+    .eyebrow { color: #3366e8; font-size: 12px; font-weight: 750; letter-spacing: 2px; }
+    h1 { font-size: clamp(30px, 5vw, 42px); letter-spacing: -1.5px; line-height: 1.15; margin: 12px 0; }
+    .intro { color: #607087; margin-bottom: 32px; }
+    .layout { display: grid; grid-template-columns: 1.2fr 1fr; gap: 24px; align-items: start; }
+    .card { padding: 30px; background: white; border: 1px solid #e0e6ef; border-radius: 20px; box-shadow: 0 8px 30px #17283e05; }
+    h2 { margin: 0 0 6px; font-size: 20px; letter-spacing: -.4px; }
+    .muted { color: #68778c; font-size: 14px; margin: 0 0 24px; }
+    .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 22px 18px; }
+    label { display: block; font-size: 14px; font-weight: 650; }
+    input, select { margin-top: 8px; width: 100%; padding: 12px; color: #17283e; background: #fafbfd; border: 1px solid #cbd5e1; border-radius: 9px; font: inherit; }
+    input:focus, select:focus { outline: 3px solid #d9e4ff; border-color: #3366e8; }
+    button { width: 100%; padding: 14px; margin-top: 28px; border: 0; border-radius: 10px; background: #315ee5; color: white; font: 650 15px system-ui; cursor: pointer; }
+    button:hover { background: #244bc0; }
+    button:focus-visible { outline: 3px solid #91adff; outline-offset: 3px; }
+    button:disabled { opacity: .65; cursor: wait; }
+    .result { min-height: 340px; display: flex; flex-direction: column; }
+    .icon { width: 48px; height: 48px; display: grid; place-items: center; background: #edf2ff; color: #315ee5; border-radius: 14px; font-size: 24px; margin: 24px 0 18px; }
+    #result-title { font-size: 24px; line-height: 1.25; }
+    #result-detail { color: #68778c; font-size: 15px; }
+    .result[data-state="stay"] .icon { background: #e6f5ee; color: #18764d; }
+    .result[data-state="leave"] .icon { background: #fff1dc; color: #99600f; }
+    .result[data-state="error"] .icon { background: #ffebeb; color: #b42318; }
+    .footnote { border-top: 1px solid #e4e9f0; margin-top: auto; padding-top: 18px; color: #68778c; font-size: 12px; }
+    footer { margin-top: 24px; color: #68778c; font-size: 12px; text-align: center; }
+    @media (max-width: 700px) { main { margin: 32px auto; padding: 0 16px; } .layout { grid-template-columns: 1fr; } .card { padding: 24px; } .result { min-height: 300px; } }
+    @media (max-width: 380px) { .fields { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header><div class="brand">churn<span>.</span></div><span class="badge">LAB MLOPS</span></header>
+  <main>
+    <div class="eyebrow">PRÉDICTION CLIENT</div>
+    <h1>Anticiper le départ d’un client.</h1>
+    <p class="intro">Renseignez son profil et découvrez la prédiction du modèle.</p>
+    <div class="layout">
+      <section class="card">
+        <h2>Le profil client</h2>
+        <p class="muted">Quatre informations pour lancer la prédiction.</p>
+        <form id="prediction-form" action="/predict" method="post">
+          <div class="fields">
+            <label for="age">Âge<input id="age" name="Age" type="number" min="1" max="120" step="1" value="42" required></label>
+            <label for="manager">Responsable de compte<select id="manager" name="Account_Manager"><option value="0">Non</option><option value="1">Oui</option></select></label>
+            <label for="years">Ancienneté (années)<input id="years" name="Years" type="number" min="0" step="0.01" value="7.22" required></label>
+            <label for="sites">Nombre de sites<input id="sites" name="Num_Sites" type="number" min="1" step="1" value="8" required></label>
+          </div>
+          <button id="predict-button" type="submit">Prédire le départ →</button>
+        </form>
+      </section>
+      <section class="card result" id="result" aria-live="polite" aria-atomic="true">
+        <div class="eyebrow">RÉSULTAT DU MODÈLE</div>
+        <div class="icon" id="result-icon" aria-hidden="true">↗</div>
+        <h2 id="result-title">À vous de jouer.</h2>
+        <p id="result-detail">Complétez le profil puis lancez une prédiction. Le résultat apparaîtra ici.</p>
+        <div class="footnote">Régression logistique · Démonstration pédagogique.<br>Une prédiction est une estimation, pas une certitude.</div>
+      </section>
+    </div>
+    <footer>TP Churn · Du modèle entraîné à une application Flask</footer>
+  </main>
+  <script>
+    // Envoyer le formulaire à Flask sans recharger la page.
+    const form = document.getElementById('prediction-form');
+    const button = document.getElementById('predict-button');
+    const result = document.getElementById('result');
+    const title = document.getElementById('result-title');
+    const detail = document.getElementById('result-detail');
+    const icon = document.getElementById('result-icon');
+
+    form.addEventListener('input', () => {
+      result.dataset.state = '';
+      title.textContent = 'Profil modifié.';
+      detail.textContent = 'Lancez une nouvelle prédiction avec ces valeurs.';
+      icon.textContent = '↗';
+    });
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      button.disabled = true;
+      button.textContent = 'Prédiction en cours…';
+      try {
+        const response = await fetch('/predict', { method: 'POST', body: new FormData(form) });
+        if (!response.ok) throw new Error('Erreur API');
+        const data = await response.json();
+        const leaves = data.churn_prediction === 1;
+        result.dataset.state = leaves ? 'leave' : 'stay';
+        icon.textContent = leaves ? '!' : '✓';
+        title.textContent = leaves ? 'Départ prédit' : 'Maintien prédit';
+        detail.textContent = leaves
+          ? 'Pour ce profil, le modèle prédit un départ du client (churn = 1).'
+          : 'Pour ce profil, le modèle prédit que le client reste (churn = 0).';
+      } catch {
+        result.dataset.state = 'error';
+        icon.textContent = '!';
+        title.textContent = 'Prédiction indisponible';
+        detail.textContent = 'Vérifiez que Flask est démarré, puis réessayez.';
+      }
+      button.disabled = false;
+      button.textContent = 'Prédire le départ →';
+    });
+  </script>
+</body>
+</html>
