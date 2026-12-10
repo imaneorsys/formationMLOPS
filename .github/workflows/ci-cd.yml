@@ -19,7 +19,7 @@ jobs:
         run: docker build -t churn .
 
       - name: Tester l'image
-        run: docker run --rm churn python -m pytest -v tests/
+        run: docker run --rm churn python -m pytest -v test/
 
       - name: Se connecter à GHCR
         env:
