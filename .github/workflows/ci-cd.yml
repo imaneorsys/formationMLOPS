@@ -27,6 +27,8 @@ jobs:
         run: echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
 
       - name: Publier l'image
+        env:
+          IMAGE_NAME: ghcr.io/imaneorsys/formationmlops:latest
         run: |
-          docker tag churn ghcr.io/rmoulla/mlw_dec26:latest
-          docker push ghcr.io/rmoulla/mlw_dec26:latest
+          docker tag churn "$IMAGE_NAME"
+          docker push "$IMAGE_NAME"
