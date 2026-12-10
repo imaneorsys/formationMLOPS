@@ -6,7 +6,7 @@ from sklearn.linear_model import LogisticRegression
 data = pd.read_csv('data/customer_churn.csv')
 
 # 2. Séparer les informations clients et la cible à prédire
-X = data[['Age', 'Account_Manager', 'Years', 'Num_Sites']]
+X = data[['Age', 'Account_Manager', 'Years', 'Num_Sites']]   
 y = data['Churn']
 
 # 3. Entraîner une régression logistique
