@@ -1,0 +1,32 @@
+name: Tester et publier l'image Docker
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v6
+
+      - name: Construire l'image
+        run: docker build -t churn .
+
+      - name: Tester l'image
+        run: docker run --rm churn python -m pytest -v tests/
+
+      - name: Se connecter à GHCR
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+
+      - name: Publier l'image
+        run: |
+          docker tag churn ghcr.io/rmoulla/mlw_dec26:latest
+          docker push ghcr.io/rmoulla/mlw_dec26:latest
